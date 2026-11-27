@@ -1,0 +1,2 @@
+import AdminLogin from "@/components/AdminLogin";
+export default function Login(){return <section className="container-shell grid min-h-[70vh] place-items-center py-16"><div className="card w-full max-w-md p-8"><p className="eyebrow">Administration</p><h1 className="mt-3 text-3xl font-black text-navy">Admin sign in</h1><p className="mt-2 text-sm text-slate-500">Authorized JNC administrators only.</p><AdminLogin/></div></section>}
