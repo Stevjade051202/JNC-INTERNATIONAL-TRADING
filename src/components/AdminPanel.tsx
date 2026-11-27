@@ -1,30 +1,744 @@
- "use client";
+"use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Product, Inquiry } from "@/lib/types";
-import { Download, LogOut, Package, MessageSquare, FileText, Plus, Trash2 } from "lucide-react";
+import {
+  LayoutDashboard, Package, MessageSquare, FileText,
+  LogOut, Plus, Trash2, Download, ChevronRight, X,
+  CheckCircle2, Clock, AlertCircle, Truck, Ban,
+} from "lucide-react";
 import { jsPDF } from "jspdf";
-export default function AdminPanel(){
- const [ready,setReady]=useState(false),[user,setUser]=useState(""),[products,setProducts]=useState<Product[]>([]),[inquiries,setInquiries]=useState<Inquiry[]>([]),[tab,setTab]=useState("Overview"),[notice,setNotice]=useState("");
- const [name,setName]=useState(""),[category,setCategory]=useState("General Supplies"),[description,setDescription]=useState(""),[sku,setSku]=useState("");
- const [quoteTo,setQuoteTo]=useState("Customer"),[quoteEmail,setQuoteEmail]=useState(""),[quoteItem,setQuoteItem]=useState(""),[quoteQty,setQuoteQty]=useState("1"),[quotePrice,setQuotePrice]=useState("0");
- const db=createClient(),router=useRouter();
- async function load(){const {data:{user}}=await db.auth.getUser();if(!user){router.replace("/admin/login");return;}setUser(user.email||"Administrator");const [p,i]=await Promise.all([db.from("products").select("*").order("created_at",{ascending:false}),db.from("inquiries").select("*").order("created_at",{ascending:false})]);setProducts((p.data||[]) as Product[]);setInquiries((i.data||[]) as Inquiry[]);setReady(true);}
- useEffect(()=>{load();},[]);
- async function signout(){await db.auth.signOut();router.push("/admin/login");router.refresh();}
- async function addProduct(e:React.FormEvent){e.preventDefault();const slug=name.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");const {error}=await db.from("products").insert({name,slug,category,description,sku,is_active:true,unit:"unit",stock_quantity:0});if(error){setNotice(error.message);return;}setName("");setDescription("");setSku("");setNotice("Product added.");load();}
- async function removeProduct(id:string){if(!confirm("Delete this product?"))return;const {error}=await db.from("products").delete().eq("id",id);setNotice(error?.message||"Product deleted.");load();}
- async function setStatus(id:string,status:string){const {error}=await db.from("inquiries").update({status}).eq("id",id);setNotice(error?.message||"Inquiry updated.");load();}
- function downloadQuote(){const doc=new jsPDF();const total=Number(quoteQty||0)*Number(quotePrice||0);doc.setFontSize(20);doc.text("JNC INTERNATIONAL TRADING",18,22);doc.setFontSize(11);doc.text("QUOTATION — DRAFT",18,32);doc.text(`Prepared for: ${quoteTo}`,18,48);doc.text(`Email: ${quoteEmail||"Not provided"}`,18,56);doc.text(`Date: ${new Date().toLocaleDateString()}`,18,64);doc.line(18,72,192,72);doc.setFont(undefined,"bold");doc.text("Description",18,84);doc.text("Qty",120,84);doc.text("Unit Price",145,84);doc.text("Amount",177,84);doc.setFont(undefined,"normal");doc.text(quoteItem||"Item description",18,95);doc.text(quoteQty,120,95);doc.text(`PHP ${Number(quotePrice||0).toFixed(2)}`,145,95);doc.text(`PHP ${total.toFixed(2)}`,177,95);doc.line(18,104,192,104);doc.setFont(undefined,"bold");doc.text(`TOTAL: PHP ${total.toFixed(2)}`,145,116);doc.setFont(undefined,"normal");doc.setFontSize(9);doc.text("Draft quotation only. Confirm prices, taxes, terms, and availability before sending.",18,145);doc.save("JNC-draft-quotation.pdf");}
- if(!ready)return <div className="card mt-10 p-8 text-sm text-slate-500">Checking administrator access...</div>;
- const stats=[["Products",products.length,Package],["Inquiries",inquiries.length,MessageSquare],["New inquiries",inquiries.filter(i=>i.status==="new").length,FileText]];
- return <div className="mt-10"><div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-navy p-5 text-white"><div><p className="text-xs text-slate-300">SIGNED IN AS</p><p className="mt-1 font-bold">{user}</p></div><button onClick={signout} className="flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-sm"><LogOut size={15}/> Sign out</button></div>
- <div className="mt-6 flex flex-wrap gap-2">{["Overview","Products","Inquiries","Quotations"].map(t=><button key={t} onClick={()=>setTab(t)} className={`rounded-full px-5 py-2.5 text-sm font-bold ${tab===t?"bg-gold text-navy":"bg-white text-slate-600 ring-1 ring-slate-200"}`}>{t}</button>)}</div>
- {notice&&<p className="mt-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-800">{notice}</p>}
- {tab==="Overview"&&<div className="mt-6 grid gap-4 md:grid-cols-3">{stats.map(([label,value,Icon]:any)=><div className="card p-6" key={label}><Icon className="text-gold"/><p className="mt-5 text-sm text-slate-500">{label}</p><p className="mt-1 text-4xl font-black text-navy">{value}</p></div>)}</div>}
- {tab==="Products"&&<div className="mt-6 grid gap-6 lg:grid-cols-[.75fr_1.25fr]"><form onSubmit={addProduct} className="card h-fit p-6"><h2 className="text-lg font-extrabold text-navy">Add product</h2><div className="mt-4 grid gap-3"><input className="field" placeholder="Product name" value={name} onChange={e=>setName(e.target.value)} required/><input className="field" placeholder="SKU (optional)" value={sku} onChange={e=>setSku(e.target.value)}/><input className="field" placeholder="Category" value={category} onChange={e=>setCategory(e.target.value)} required/><textarea className="field" rows={3} placeholder="Description" value={description} onChange={e=>setDescription(e.target.value)}/><button className="btn-primary"><Plus size={16}/> Add product</button></div></form><div className="card overflow-hidden"><div className="border-b p-5 font-extrabold text-navy">Product listings</div>{products.map(p=><div className="flex items-center justify-between gap-3 border-b p-4 last:border-0" key={p.id}><div><p className="font-bold text-navy">{p.name}</p><p className="text-xs text-slate-500">{p.category} · {p.sku||"No SKU"}</p></div><button onClick={()=>removeProduct(p.id)} aria-label="Delete product" className="rounded-lg p-2 text-red-500 hover:bg-red-50"><Trash2 size={17}/></button></div>)}{!products.length&&<p className="p-6 text-sm text-slate-500">No products yet.</p>}</div></div>}
- {tab==="Inquiries"&&<div className="card mt-6 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Customer","Email","Message","Status","Update"].map(x=><th className="p-4" key={x}>{x}</th>)}</tr></thead><tbody>{inquiries.map(i=><tr className="border-t" key={i.id}><td className="p-4 font-bold text-navy">{i.customer_name}<p className="text-xs font-normal text-slate-400">{i.company_name}</p><p className="text-xs font-normal text-slate-400">{i.phone||"No phone"} · {i.delivery_location||"No delivery location"}</p></td><td className="p-4">{i.email}</td><td className="max-w-xs p-4 text-slate-500"><p>{i.message||"Quotation request"}</p>{Array.isArray((i as any).items)&&<ul className="mt-2 list-disc pl-4 text-xs">{(i as any).items.map((item:any,index:number)=><li key={index}>{item.product_name} × {item.quantity} {item.unit}</li>)}</ul>}</td><td className="p-4">{i.status}</td><td className="p-4"><select className="field" value={i.status} onChange={e=>setStatus(i.id,e.target.value)}><option value="new">New</option><option value="reviewing">Reviewing</option><option value="quoted">Quotation Sent</option><option value="confirmed">Confirmed</option><option value="processing">Processing</option><option value="ready">Ready for Delivery</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></td></tr>)}</tbody></table>{!inquiries.length&&<p className="p-6 text-sm text-slate-500">No inquiries received.</p>}</div>}
- {tab==="Quotations"&&<div className="card mt-6 max-w-2xl p-6"><h2 className="text-xl font-extrabold text-navy">Draft quotation generator</h2><p className="mt-2 text-sm text-slate-500">Enter a line item and download a draft PDF. Verify all commercial terms before sending to a customer.</p><div className="mt-6 grid gap-4 sm:grid-cols-2"><label className="text-sm font-semibold">Customer<input className="field mt-2" value={quoteTo} onChange={e=>setQuoteTo(e.target.value)}/></label><label className="text-sm font-semibold">Customer email<input className="field mt-2" value={quoteEmail} onChange={e=>setQuoteEmail(e.target.value)}/></label><label className="text-sm font-semibold sm:col-span-2">Item description<input className="field mt-2" value={quoteItem} onChange={e=>setQuoteItem(e.target.value)}/></label><label className="text-sm font-semibold">Quantity<input type="number" min="1" className="field mt-2" value={quoteQty} onChange={e=>setQuoteQty(e.target.value)}/></label><label className="text-sm font-semibold">Unit price (PHP)<input type="number" min="0" step=".01" className="field mt-2" value={quotePrice} onChange={e=>setQuotePrice(e.target.value)}/></label></div><button onClick={downloadQuote} className="btn-primary mt-6"><Download size={16}/> Download draft PDF</button></div>}
- </div>;
+
+const STATUSES = [
+  { value: "new",        label: "New",               color: "bg-blue-100 text-blue-800" },
+  { value: "reviewing",  label: "Reviewing",          color: "bg-yellow-100 text-yellow-800" },
+  { value: "quoted",     label: "Quotation Sent",     color: "bg-purple-100 text-purple-800" },
+  { value: "confirmed",  label: "Confirmed",          color: "bg-green-100 text-green-800" },
+  { value: "processing", label: "Processing",         color: "bg-orange-100 text-orange-800" },
+  { value: "ready",      label: "Ready for Delivery", color: "bg-teal-100 text-teal-800" },
+  { value: "completed",  label: "Completed",          color: "bg-slate-100 text-slate-700" },
+  { value: "cancelled",  label: "Cancelled",          color: "bg-red-100 text-red-700" },
+];
+
+function StatusBadge({ status }: { status: string }) {
+  const s = STATUSES.find(x => x.value === status);
+  return (
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${s?.color ?? "bg-slate-100 text-slate-600"}`}>
+      {s?.label ?? status}
+    </span>
+  );
+}
+
+type Tab = "Overview" | "Inquiries" | "Products" | "Quotations";
+
+export default function AdminPanel() {
+  const [ready, setReady] = useState(false);
+  const [user, setUser] = useState("");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [inquiries, setInquiries] = useState<Inquiry[]>([]);
+  const [tab, setTab] = useState<Tab>("Overview");
+  const [notice, setNotice] = useState<{ msg: string; ok: boolean } | null>(null);
+  const [selectedInquiry, setSelectedInquiry] = useState<Inquiry | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Product form
+  const [pName, setPName] = useState("");
+  const [pCategory, setPCategory] = useState("General Supplies");
+  const [pDescription, setPDescription] = useState("");
+  const [pSku, setPSku] = useState("");
+  const [pUnit, setPUnit] = useState("unit");
+
+  // Quotation form
+  const [quoteTo, setQuoteTo] = useState("");
+  const [quoteEmail, setQuoteEmail] = useState("");
+  const [quoteItems, setQuoteItems] = useState([{ description: "", qty: "1", price: "0" }]);
+
+  const db = createClient();
+  const router = useRouter();
+
+  async function load() {
+    const { data: { user } } = await db.auth.getUser();
+    if (!user) { router.replace("/admin/login"); return; }
+    setUser(user.email ?? "Administrator");
+    const [p, i] = await Promise.all([
+      db.from("products").select("*").order("created_at", { ascending: false }),
+      db.from("inquiries").select("*").order("created_at", { ascending: false }),
+    ]);
+    setProducts((p.data ?? []) as Product[]);
+    setInquiries((i.data ?? []) as Inquiry[]);
+    setReady(true);
+  }
+
+  useEffect(() => { load(); }, []);
+
+  function notify(msg: string, ok = true) {
+    setNotice({ msg, ok });
+    setTimeout(() => setNotice(null), 4000);
+  }
+
+  async function signout() {
+    await db.auth.signOut();
+    router.push("/admin/login");
+  }
+
+  async function addProduct(e: React.FormEvent) {
+    e.preventDefault();
+    const slug = pName.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const { error } = await db.from("products").insert({
+      name: pName, slug, category: pCategory, description: pDescription,
+      sku: pSku || null, is_active: true, unit: pUnit, stock_quantity: 0,
+    });
+    if (error) { notify(error.message, false); return; }
+    setPName(""); setPDescription(""); setPSku("");
+    notify("Product added successfully.");
+    load();
+  }
+
+  async function removeProduct(id: string) {
+    if (!confirm("Delete this product? This cannot be undone.")) return;
+    const { error } = await db.from("products").delete().eq("id", id);
+    if (error) { notify(error.message, false); return; }
+    notify("Product deleted.");
+    load();
+  }
+
+  async function setStatus(id: string, status: string) {
+    const { error } = await db.from("inquiries").update({ status }).eq("id", id);
+    if (error) { notify(error.message, false); return; }
+    notify("Status updated.");
+    // update local state without full reload
+    setInquiries(old => old.map(i => i.id === id ? { ...i, status } : i));
+    if (selectedInquiry?.id === id) setSelectedInquiry(prev => prev ? { ...prev, status } : prev);
+  }
+
+  function addQuoteItem() {
+    setQuoteItems(old => [...old, { description: "", qty: "1", price: "0" }]);
+  }
+
+  function updateQuoteItem(index: number, field: string, value: string) {
+    setQuoteItems(old => old.map((item, i) => i === index ? { ...item, [field]: value } : item));
+  }
+
+  function removeQuoteItem(index: number) {
+    setQuoteItems(old => old.filter((_, i) => i !== index));
+  }
+
+  function downloadQuote() {
+    const doc = new jsPDF();
+    // Header
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, 210, 40, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(16);
+    doc.setFont(undefined, "bold");
+    doc.text("JNC INTERNATIONAL TRADING", 18, 18);
+    doc.setFontSize(10);
+    doc.setFont(undefined, "normal");
+    doc.setTextColor(212, 163, 61);
+    doc.text("QUOTATION — DRAFT", 18, 28);
+    doc.setTextColor(200, 200, 200);
+    doc.text(`Date: ${new Date().toLocaleDateString()}`, 150, 28);
+
+    // Client info
+    doc.setTextColor(30, 30, 30);
+    doc.setFontSize(11);
+    doc.setFont(undefined, "bold");
+    doc.text("Prepared for:", 18, 55);
+    doc.setFont(undefined, "normal");
+    doc.text(quoteTo || "Customer", 18, 63);
+    doc.text(quoteEmail || "", 18, 71);
+
+    // Table header
+    doc.setFillColor(241, 245, 249);
+    doc.rect(14, 82, 182, 10, "F");
+    doc.setFont(undefined, "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(100, 100, 100);
+    doc.text("DESCRIPTION", 18, 89);
+    doc.text("QTY", 128, 89);
+    doc.text("UNIT PRICE", 148, 89);
+    doc.text("AMOUNT", 178, 89);
+
+    // Table rows
+    let y = 100;
+    let grandTotal = 0;
+    doc.setFont(undefined, "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(30, 30, 30);
+    quoteItems.forEach((item, i) => {
+      const qty = Number(item.qty || 0);
+      const price = Number(item.price || 0);
+      const amount = qty * price;
+      grandTotal += amount;
+      if (i % 2 === 0) {
+        doc.setFillColor(249, 250, 251);
+        doc.rect(14, y - 6, 182, 12, "F");
+      }
+      doc.text(item.description || "Item", 18, y);
+      doc.text(String(qty), 128, y);
+      doc.text(`PHP ${price.toFixed(2)}`, 148, y);
+      doc.text(`PHP ${amount.toFixed(2)}`, 178, y);
+      y += 14;
+    });
+
+    // Total
+    doc.setFillColor(15, 23, 42);
+    doc.rect(14, y, 182, 14, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont(undefined, "bold");
+    doc.setFontSize(11);
+    doc.text("TOTAL", 18, y + 9);
+    doc.text(`PHP ${grandTotal.toFixed(2)}`, 148, y + 9);
+
+    // Footer note
+    doc.setTextColor(150, 150, 150);
+    doc.setFont(undefined, "normal");
+    doc.setFontSize(8);
+    doc.text("Draft quotation only. Confirm prices, taxes, terms, and availability before sending to customer.", 18, y + 26);
+
+    doc.save("JNC-draft-quotation.pdf");
+  }
+
+  function fillQuoteFromInquiry(inquiry: Inquiry) {
+    setQuoteTo(inquiry.customer_name);
+    setQuoteEmail(inquiry.email);
+    const items = (inquiry as any).items;
+    if (Array.isArray(items) && items.length) {
+      setQuoteItems(items.map((item: any) => ({
+        description: `${item.product_name} (${item.category})`,
+        qty: String(item.quantity),
+        price: "0",
+      })));
+    }
+    setTab("Quotations");
+    setSidebarOpen(false);
+    setSelectedInquiry(null);
+  }
+
+  if (!ready) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-slate-900">
+        <p className="text-sm text-slate-400">Loading admin dashboard...</p>
+      </div>
+    );
+  }
+
+  const newCount = inquiries.filter(i => i.status === "new").length;
+
+  const NAV: { label: Tab; icon: any }[] = [
+    { label: "Overview", icon: LayoutDashboard },
+    { label: "Inquiries", icon: MessageSquare },
+    { label: "Products", icon: Package },
+    { label: "Quotations", icon: FileText },
+  ];
+
+  return (
+    <div className="flex min-h-screen bg-slate-100">
+
+      {/* ── Sidebar ── */}
+      <aside className="hidden w-60 shrink-0 flex-col bg-slate-900 lg:flex">
+        <div className="border-b border-slate-800 px-5 py-6">
+          <p className="text-[10px] font-extrabold tracking-[.25em] text-amber-400">JNC INTERNATIONAL</p>
+          <p className="mt-0.5 text-xs font-bold tracking-[.35em] text-slate-500">ADMIN DASHBOARD</p>
+        </div>
+        <nav className="flex-1 px-3 py-4">
+          {NAV.map(({ label, icon: Icon }) => (
+            <button
+              key={label}
+              onClick={() => setTab(label)}
+              className={`mb-1 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${
+                tab === label
+                  ? "bg-amber-400 text-slate-900"
+                  : "text-slate-400 hover:bg-slate-800 hover:text-white"
+              }`}
+            >
+              <Icon size={17} />
+              {label}
+              {label === "Inquiries" && newCount > 0 && (
+                <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                  {newCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+        <div className="border-t border-slate-800 p-4">
+          <p className="truncate text-xs text-slate-500">{user}</p>
+          <button
+            onClick={signout}
+            className="mt-3 flex w-full items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-400 hover:bg-slate-800 hover:text-white"
+          >
+            <LogOut size={16} /> Sign out
+          </button>
+        </div>
+      </aside>
+
+      {/* ── Main area ── */}
+      <div className="flex flex-1 flex-col overflow-hidden">
+
+        {/* Top bar */}
+        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4 shadow-sm">
+          <div>
+            <h1 className="text-lg font-black text-slate-800">{tab}</h1>
+            <p className="text-xs text-slate-400">JNC International Trading</p>
+          </div>
+          <div className="flex items-center gap-3">
+            {newCount > 0 && (
+              <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
+                {newCount} new {newCount === 1 ? "inquiry" : "inquiries"}
+              </span>
+            )}
+            <button
+              onClick={signout}
+              className="flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              <LogOut size={15} /> Sign out
+            </button>
+          </div>
+        </header>
+
+        {/* Notice */}
+        {notice && (
+          <div className={`mx-6 mt-4 rounded-xl px-4 py-3 text-sm font-semibold ${notice.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>
+            {notice.msg}
+          </div>
+        )}
+
+        {/* Content */}
+        <main className="flex-1 overflow-y-auto p-6">
+
+          {/* ── OVERVIEW ── */}
+          {tab === "Overview" && (
+            <div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  { label: "Total products", value: products.length, icon: Package, color: "bg-blue-50 text-blue-600" },
+                  { label: "Total inquiries", value: inquiries.length, icon: MessageSquare, color: "bg-purple-50 text-purple-600" },
+                  { label: "New inquiries", value: newCount, icon: AlertCircle, color: "bg-red-50 text-red-600" },
+                  { label: "Completed orders", value: inquiries.filter(i => i.status === "completed").length, icon: CheckCircle2, color: "bg-green-50 text-green-600" },
+                ].map(({ label, value, icon: Icon, color }) => (
+                  <div key={label} className="rounded-2xl bg-white p-6 shadow-sm">
+                    <div className={`inline-grid h-11 w-11 place-items-center rounded-xl ${color}`}>
+                      <Icon size={22} />
+                    </div>
+                    <p className="mt-4 text-sm text-slate-500">{label}</p>
+                    <p className="mt-1 text-4xl font-black text-slate-800">{value}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Status breakdown */}
+              <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+                <h2 className="font-extrabold text-slate-800">Inquiry status breakdown</h2>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {STATUSES.map(s => {
+                    const count = inquiries.filter(i => i.status === s.value).length;
+                    return (
+                      <button
+                        key={s.value}
+                        onClick={() => setTab("Inquiries")}
+                        className="flex items-center justify-between rounded-xl border border-slate-100 p-4 text-left hover:border-slate-300"
+                      >
+                        <span className="text-sm font-semibold text-slate-600">{s.label}</span>
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${s.color}`}>{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Recent inquiries */}
+              <div className="mt-6 rounded-2xl bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                  <h2 className="font-extrabold text-slate-800">Recent inquiries</h2>
+                  <button onClick={() => setTab("Inquiries")} className="text-xs font-bold text-amber-600 hover:underline">
+                    View all
+                  </button>
+                </div>
+                {inquiries.slice(0, 5).map(i => (
+                  <button
+                    key={i.id}
+                    onClick={() => { setSelectedInquiry(i); setSidebarOpen(true); }}
+                    className="flex w-full items-center justify-between border-b border-slate-50 px-6 py-4 text-left last:border-0 hover:bg-slate-50"
+                  >
+                    <div>
+                      <p className="font-bold text-slate-800">{i.customer_name}</p>
+                      <p className="text-xs text-slate-400">{i.email}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <StatusBadge status={i.status} />
+                      <ChevronRight size={16} className="text-slate-400" />
+                    </div>
+                  </button>
+                ))}
+                {!inquiries.length && <p className="p-6 text-sm text-slate-400">No inquiries yet.</p>}
+              </div>
+            </div>
+          )}
+
+          {/* ── INQUIRIES ── */}
+          {tab === "Inquiries" && (
+            <div className="rounded-2xl bg-white shadow-sm">
+              <div className="border-b border-slate-100 px-6 py-4">
+                <h2 className="font-extrabold text-slate-800">All inquiries</h2>
+                <p className="text-xs text-slate-400">{inquiries.length} total — click a row to view details</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[700px] text-sm">
+                  <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <tr>
+                      {["Customer", "Items", "Date", "Status", "Action"].map(h => (
+                        <th key={h} className="px-5 py-3 text-left">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {inquiries.map(i => (
+                      <tr
+                        key={i.id}
+                        className="cursor-pointer border-t border-slate-50 hover:bg-slate-50"
+                        onClick={() => { setSelectedInquiry(i); setSidebarOpen(true); }}
+                      >
+                        <td className="px-5 py-4">
+                          <p className="font-bold text-slate-800">{i.customer_name}</p>
+                          <p className="text-xs text-slate-400">{i.email}</p>
+                          {i.company_name && <p className="text-xs text-slate-400">{i.company_name}</p>}
+                        </td>
+                        <td className="px-5 py-4 text-slate-500">
+                          {Array.isArray((i as any).items) ? (
+                            <ul className="space-y-0.5">
+                              {(i as any).items.slice(0, 2).map((item: any, idx: number) => (
+                                <li key={idx} className="text-xs">{item.product_name} × {item.quantity}</li>
+                              ))}
+                              {(i as any).items.length > 2 && (
+                                <li className="text-xs text-slate-400">+{(i as any).items.length - 2} more</li>
+                              )}
+                            </ul>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-5 py-4 text-xs text-slate-400">
+                          {new Date(i.created_at).toLocaleDateString()}
+                        </td>
+                        <td className="px-5 py-4">
+                          <StatusBadge status={i.status} />
+                        </td>
+                        <td className="px-5 py-4" onClick={e => e.stopPropagation()}>
+                          <select
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                            value={i.status}
+                            onChange={e => setStatus(i.id, e.target.value)}
+                          >
+                            {STATUSES.map(s => (
+                              <option key={s.value} value={s.value}>{s.label}</option>
+                            ))}
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!inquiries.length && <p className="p-8 text-center text-sm text-slate-400">No inquiries received yet.</p>}
+              </div>
+            </div>
+          )}
+
+          {/* ── PRODUCTS ── */}
+          {tab === "Products" && (
+            <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+              <form onSubmit={addProduct} className="rounded-2xl bg-white p-6 shadow-sm">
+                <h2 className="font-extrabold text-slate-800">Add new product</h2>
+                <div className="mt-4 grid gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Product name *</label>
+                    <input
+                      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      placeholder="e.g. Safety Helmet"
+                      value={pName}
+                      onChange={e => setPName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Category *</label>
+                    <input
+                      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      placeholder="e.g. Safety & Protection"
+                      value={pCategory}
+                      onChange={e => setPCategory(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">SKU</label>
+                    <input
+                      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      placeholder="e.g. JNC-001"
+                      value={pSku}
+                      onChange={e => setPSku(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Unit</label>
+                    <input
+                      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      placeholder="e.g. unit, set, kit, lot"
+                      value={pUnit}
+                      onChange={e => setPUnit(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Description</label>
+                    <textarea
+                      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      rows={3}
+                      placeholder="Short product description"
+                      value={pDescription}
+                      onChange={e => setPDescription(e.target.value)}
+                    />
+                  </div>
+                  <button className="flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-900 hover:bg-amber-500">
+                    <Plus size={16} /> Add product
+                  </button>
+                </div>
+              </form>
+
+              <div className="rounded-2xl bg-white shadow-sm overflow-hidden">
+                <div className="border-b border-slate-100 px-6 py-4">
+                  <h2 className="font-extrabold text-slate-800">Product listings</h2>
+                  <p className="text-xs text-slate-400">{products.length} products</p>
+                </div>
+                {products.map(p => (
+                  <div key={p.id} className="flex items-center justify-between gap-4 border-b border-slate-50 px-6 py-4 last:border-0">
+                    <div className="flex items-center gap-4">
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-400">
+                        <Package size={18} />
+                      </div>
+                      <div>
+                        <p className="font-bold text-slate-800">{p.name}</p>
+                        <p className="text-xs text-slate-400">{p.category} · {p.sku ?? "No SKU"} · {p.unit}</p>
+                        {p.description && <p className="mt-0.5 text-xs text-slate-400 line-clamp-1">{p.description}</p>}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => removeProduct(p.id)}
+                      className="shrink-0 rounded-xl p-2 text-red-500 hover:bg-red-50"
+                      aria-label="Delete product"
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+                ))}
+                {!products.length && <p className="p-8 text-center text-sm text-slate-400">No products added yet.</p>}
+              </div>
+            </div>
+          )}
+
+          {/* ── QUOTATIONS ── */}
+          {tab === "Quotations" && (
+            <div className="mx-auto max-w-2xl">
+              <div className="rounded-2xl bg-white p-8 shadow-sm">
+                <h2 className="text-xl font-extrabold text-slate-800">Draft quotation generator</h2>
+                <p className="mt-1 text-sm text-slate-400">Build a line-item quote and download it as a PDF. Verify all commercial terms before sending.</p>
+
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Customer name</label>
+                    <input
+                      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      value={quoteTo}
+                      onChange={e => setQuoteTo(e.target.value)}
+                      placeholder="Customer or company name"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Customer email</label>
+                    <input
+                      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      value={quoteEmail}
+                      onChange={e => setQuoteEmail(e.target.value)}
+                      placeholder="customer@example.com"
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-6">
+                  <div className="mb-2 flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-500">Line items</label>
+                    <button onClick={addQuoteItem} className="flex items-center gap-1 text-xs font-bold text-amber-600 hover:underline">
+                      <Plus size={13} /> Add item
+                    </button>
+                  </div>
+                  <div className="space-y-3">
+                    {quoteItems.map((item, i) => (
+                      <div key={i} className="flex gap-2">
+                        <input
+                          className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                          placeholder="Description"
+                          value={item.description}
+                          onChange={e => updateQuoteItem(i, "description", e.target.value)}
+                        />
+                        <input
+                          className="w-16 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                          type="number" min="1" placeholder="Qty"
+                          value={item.qty}
+                          onChange={e => updateQuoteItem(i, "qty", e.target.value)}
+                        />
+                        <input
+                          className="w-28 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                          type="number" min="0" step="0.01" placeholder="Unit price"
+                          value={item.price}
+                          onChange={e => updateQuoteItem(i, "price", e.target.value)}
+                        />
+                        {quoteItems.length > 1 && (
+                          <button onClick={() => removeQuoteItem(i)} className="rounded-xl p-2 text-red-500 hover:bg-red-50">
+                            <Trash2 size={16} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Totals preview */}
+                <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm">
+                  {quoteItems.map((item, i) => {
+                    const amt = Number(item.qty || 0) * Number(item.price || 0);
+                    return amt > 0 ? (
+                      <div key={i} className="flex justify-between text-slate-600">
+                        <span>{item.description || `Item ${i + 1}`}</span>
+                        <span>PHP {amt.toFixed(2)}</span>
+                      </div>
+                    ) : null;
+                  })}
+                  <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 font-extrabold text-slate-800">
+                    <span>Total</span>
+                    <span>PHP {quoteItems.reduce((sum, item) => sum + Number(item.qty || 0) * Number(item.price || 0), 0).toFixed(2)}</span>
+                  </div>
+                </div>
+
+                <button
+                  onClick={downloadQuote}
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-bold text-white hover:bg-slate-700"
+                >
+                  <Download size={16} /> Download PDF quotation
+                </button>
+              </div>
+
+              {/* Quick fill from inquiry */}
+              {inquiries.length > 0 && (
+                <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+                  <h3 className="font-extrabold text-slate-800">Fill from inquiry</h3>
+                  <p className="mt-1 text-xs text-slate-400">Auto-populate the form from a submitted inquiry.</p>
+                  <div className="mt-4 space-y-2">
+                    {inquiries.filter(i => ["new","reviewing","quoted"].includes(i.status)).slice(0, 5).map(i => (
+                      <button
+                        key={i.id}
+                        onClick={() => fillQuoteFromInquiry(i)}
+                        className="flex w-full items-center justify-between rounded-xl border border-slate-100 p-3 text-left hover:border-amber-300 hover:bg-amber-50"
+                      >
+                        <div>
+                          <p className="text-sm font-bold text-slate-800">{i.customer_name}</p>
+                          <p className="text-xs text-slate-400">{i.email}</p>
+                        </div>
+                        <StatusBadge status={i.status} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+        </main>
+      </div>
+
+      {/* ── Inquiry detail drawer ── */}
+      {sidebarOpen && selectedInquiry && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40" onClick={() => setSidebarOpen(false)}>
+          <aside
+            className="h-full w-full max-w-md overflow-y-auto bg-white shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 p-5">
+              <h2 className="font-extrabold text-slate-800">Inquiry detail</h2>
+              <button onClick={() => setSidebarOpen(false)} className="rounded-full p-2 hover:bg-slate-100">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5">
+              {/* Status */}
+              <div className="flex items-center justify-between rounded-xl bg-slate-50 p-4">
+                <span className="text-sm font-semibold text-slate-600">Status</span>
+                <select
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  value={selectedInquiry.status}
+                  onChange={e => setStatus(selectedInquiry.id, e.target.value)}
+                >
+                  {STATUSES.map(s => (
+                    <option key={s.value} value={s.value}>{s.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Customer */}
+              <div className="rounded-xl border border-slate-100 p-4">
+                <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">Customer</p>
+                <p className="font-extrabold text-slate-800">{selectedInquiry.customer_name}</p>
+                {selectedInquiry.company_name && <p className="text-sm text-slate-500">{selectedInquiry.company_name}</p>}
+                <p className="mt-2 text-sm text-slate-600">{selectedInquiry.email}</p>
+                {selectedInquiry.phone && <p className="text-sm text-slate-600">{selectedInquiry.phone}</p>}
+                {selectedInquiry.delivery_location && (
+                  <p className="text-sm text-slate-600">📍 {selectedInquiry.delivery_location}</p>
+                )}
+              </div>
+
+              {/* Items */}
+              {Array.isArray((selectedInquiry as any).items) && (selectedInquiry as any).items.length > 0 && (
+                <div className="rounded-xl border border-slate-100 p-4">
+                  <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">Items requested</p>
+                  <div className="space-y-2">
+                    {(selectedInquiry as any).items.map((item: any, i: number) => (
+                      <div key={i} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
+                        <div>
+                          <p className="text-sm font-bold text-slate-800">{item.product_name}</p>
+                          <p className="text-xs text-slate-400">{item.category}</p>
+                        </div>
+                        <span className="text-sm font-bold text-slate-700">{item.quantity} {item.unit}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Message */}
+              {selectedInquiry.message && (
+                <div className="rounded-xl border border-slate-100 p-4">
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Additional requirements</p>
+                  <p className="text-sm text-slate-600">{selectedInquiry.message}</p>
+                </div>
+              )}
+
+              {/* Reference */}
+              <div className="rounded-xl bg-slate-50 p-4">
+                <p className="text-xs text-slate-400">Reference: <span className="font-bold text-slate-700">{selectedInquiry.id.slice(0, 8).toUpperCase()}</span></p>
+                <p className="text-xs text-slate-400">Submitted: {new Date(selectedInquiry.created_at).toLocaleString()}</p>
+              </div>
+
+              {/* Actions */}
+              <button
+                onClick={() => fillQuoteFromInquiry(selectedInquiry)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-900 hover:bg-amber-500"
+              >
+                <FileText size={16} /> Generate quotation for this inquiry
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
 }

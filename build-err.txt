@@ -1,0 +1,13 @@
+Failed to compile.
+
+./src/components/AdminPanel.tsx:134:17
+Type error: Argument of type 'undefined' is not assignable to parameter of type 'string'.
+
+[0m [90m 132 |[39m     doc[33m.[39msetTextColor([35m255[39m[33m,[39m [35m255[39m[33m,[39m [35m255[39m)[33m;[39m
+ [90m 133 |[39m     doc[33m.[39msetFontSize([35m16[39m)[33m;[39m
+[31m[1m>[22m[39m[90m 134 |[39m     doc[33m.[39msetFont(undefined[33m,[39m [32m"bold"[39m)[33m;[39m
+ [90m     |[39m                 [31m[1m^[22m[39m
+ [90m 135 |[39m     doc[33m.[39mtext([32m"JNC INTERNATIONAL TRADING"[39m[33m,[39m [35m18[39m[33m,[39m [35m18[39m)[33m;[39m
+ [90m 136 |[39m     doc[33m.[39msetFontSize([35m10[39m)[33m;[39m
+ [90m 137 |[39m     doc[33m.[39msetFont(undefined[33m,[39m [32m"normal"[39m)[33m;[39m[0m
+Next.js build worker exited with code: 1 and signal: null

@@ -1,2 +1,0 @@
-import AdminPanel from "@/components/AdminPanel";
-export default function Admin(){return <section className="container-shell py-14"><p className="eyebrow">JNC management</p><h1 className="section-title mt-3">Admin dashboard</h1><p className="mt-4 text-slate-500">Manage product listings, review customer inquiries, and prepare quotations.</p><AdminPanel/></section>}
